@@ -1,0 +1,7 @@
+apps/web/public/new images
+tests
+.turbo
+*.log
+.env
+.env.local
+.env.*.local

@@ -1,0 +1,6 @@
+public/new images
+.turbo
+*.log
+.env
+.env.local
+.env.*.local

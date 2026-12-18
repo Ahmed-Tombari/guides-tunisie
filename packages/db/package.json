@@ -1,0 +1,24 @@
+{
+  "name": "@gt/db",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "generate": "prisma generate",
+    "staff": "tsx prisma/create-staff.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.15.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20.12.0",
+    "bcryptjs": "^2.4.3",
+    "prisma": "^5.15.0",
+    "tsx": "^4.11.0",
+    "typescript": "^5.4.5"
+  }
+}

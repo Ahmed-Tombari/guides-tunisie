@@ -1,0 +1,12 @@
+node_modules
+.next
+dist
+.env
+.env.local
+.env.*.local
+!.env.example
+.turbo
+.vercel
+*.log
+tests/.build
+apps/web/public/new images

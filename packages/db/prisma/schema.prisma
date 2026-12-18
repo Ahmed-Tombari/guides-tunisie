@@ -1,0 +1,238 @@
+generator client {
+  provider      = "prisma-client-js"
+  // "rhel-openssl-3.0.x" is the engine Vercel's Linux runtime needs; without it the API fails on deploy.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  EDITOR
+  MODERATOR
+  VISITOR
+}
+
+enum Status {
+  DRAFT
+  PUBLISHED
+  HIDDEN
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RequestStatus {
+  NEW
+  OPENED
+  REPLIED
+  CONFIRMED
+  COMPLETED
+  CLOSED
+}
+
+enum Consent {
+  NOT_REQUIRED
+  OBTAINED
+  PENDING
+  DENIED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(VISITOR)
+  country   String?
+  phone     String?
+  locale    String   @default("fr")
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  reviews   Review[]
+
+  tokens    EmailToken[]
+
+  // Security
+  tokenVersion Int      @default(0)   // bump to revoke every session of this user
+  failedLogins Int      @default(0)
+  lockedUntil  DateTime?
+  totpSecret   String?               // AES-256-GCM encrypted
+  totpEnabled  Boolean  @default(false)
+  totpLastStep Int?                  // blocks re-use of a 6-digit code
+}
+
+// Single-row site profile for Walid (translatable JSON per field)
+model Profile {
+  id        Int      @id @default(1)
+  fullName  String   @default("Walid Chabbani")
+  title     Json     // { fr, ar, en, de }
+  heroLead  Json
+  about     Json
+  years     Int      @default(12)
+  languages String[] @default(["Arabic", "French", "English", "German"])
+  email     String   @default("walid@guides-tunisie.tn")
+  phone     String   @default("+216 20 000 000")
+  whatsapp  String   @default("+216 20 000 000")
+  photo     String?
+  updatedAt DateTime @updatedAt
+}
+
+model Destination {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      Json
+  slugs     Json?    // public address per language { fr, en, de, ar }; empty = use `slug`
+  summary   Json
+  description Json?
+  region    String
+  image     String
+  fromPrice Int
+  tours     Tour[]
+  status    Status   @default(PUBLISHED)
+  featured  Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Tour {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       Json
+  slugs       Json?    // public address per language { fr, en, de, ar }; empty = use `slug`
+  summary     Json
+  description Json?
+  destination String?  // legacy free text, replaced by destinationRef (kept so existing rows survive `db push`)
+  destinationId String?
+  destinationRef Destination? @relation(fields: [destinationId], references: [id], onDelete: SetNull)
+  duration    String
+  groupSize   String   @default("1-6")
+  price       Int
+  currency    String   @default("EUR")
+  image       String
+  status      Status   @default(PUBLISHED)
+  featured    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([destinationId])
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  name      String
+  country   String
+  rating    Int
+  text      String
+  verified  Boolean      @default(false)
+  status    ReviewStatus @default(PENDING)
+  userId    String?
+  user      User?        @relation(fields: [userId], references: [id])
+  createdAt DateTime     @default(now())
+}
+
+model ContactRequest {
+  id          String        @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  country     String?
+  locale      String        @default("fr")
+  destination String?
+  message     String
+  status      RequestStatus @default(NEW)
+  createdAt   DateTime      @default(now())
+}
+
+model CallRequest {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  country   String?
+  locale    String        @default("fr")
+  date      String?
+  method    String        @default("WhatsApp")
+  message   String?
+  status    RequestStatus @default(NEW)
+  createdAt DateTime      @default(now())
+}
+
+// Consent-based, anonymous analytics. No IP address, no query strings, no personal data.
+model VisitEvent {
+  id        String   @id @default(cuid())
+  visitorId String   // random UUID from a first-party cookie, only set with consent
+  country   String?  // ISO-2, approximate
+  locale    String?
+  path      String
+  source    String?  // referrer host or utm_source, or "direct"
+  device    String?  // mobile | tablet | desktop
+  browser   String?  // chrome | safari | firefox | edge | other
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId, createdAt])
+}
+
+// Gallery photos. Photos showing customers must have consent before they can be published.
+model MediaItem {
+  id          String   @id @default(cuid())
+  url         String
+  alt         Json     // { fr, ar, en, de } accessible alternative text
+  caption     Json?
+  credit      String?
+  destination String?
+  consent     Consent  @default(PENDING)
+  status      Status   @default(DRAFT)
+  order       Int      @default(0)
+  takenAt     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Who did what in the back office. No request bodies are stored (privacy); IPs are keyed hashes.
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  userId    String?
+  userEmail String?
+  action    String
+  entity    String?
+  entityId  String?
+  ipHash    String?
+  ok        Boolean  @default(true)
+
+  @@index([createdAt])
+}
+
+// One-time links sent by email (verify address / reset password). Only a hash is stored.
+model EmailToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String    // VERIFY | RESET
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, kind, createdAt])
+}
+
+// Editable legal pages (privacy, cookies, terms). Body is plain text: "## Heading", "- bullet", blank line = new paragraph.
+model LegalPage {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     Json
+  body      Json
+  updatedAt DateTime @updatedAt
+}
