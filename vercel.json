@@ -5,15 +5,7 @@
       "root": "apps/api",
       "framework": "nestjs",
       "installCommand": "npx --yes pnpm@9.15.9 install --frozen-lockfile",
-      "buildCommand": "npx --yes pnpm@9.15.9 --filter @gt/db build",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "web",
-          "format": "url",
-          "env": "WEB_INTERNAL_URL"
-        }
-      ]
+      "buildCommand": "npx --yes pnpm@9.15.9 --filter @gt/db build"
     },
     "web": {
       "root": "apps/web",
