@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
 const done = () => new NextResponse(null, { status: 204 }); // always the same answer: nothing to learn from probing
+
+function analyticsEndpoint(): string {
+  const bound = process.env.API_INTERNAL_URL?.trim();
+  if (bound) {
+    return new URL("api/v1/analytics/events", bound.endsWith("/") ? bound : `${bound}/`).toString();
+  }
+  const fallback = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1").replace(/\/+$/, "");
+  return `${fallback}/analytics/events`;
+}
 
 function browserOf(ua: string) {
   if (/edg\//i.test(ua)) return "edge";
@@ -30,7 +38,7 @@ export async function POST(req: NextRequest) {
   const country = (h.get("x-vercel-ip-country") ?? h.get("cf-ipcountry") ?? "").toUpperCase();
 
   try {
-    await fetch(`${API}/analytics/events`, {
+    await fetch(analyticsEndpoint(), {
       method: "POST",
       headers: { "content-type": "application/json", "x-analytics-secret": secret },
       body: JSON.stringify({

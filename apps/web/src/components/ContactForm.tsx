@@ -5,7 +5,7 @@ import Link from "next/link";
 import { td } from "@/lib/dictionaries";
 import { ta } from "@/lib/accountStrings";
 
-const BASE = "/backend"; // same-origin proxy (next.config.mjs)
+const BASE = "/api/v1"; // same-origin API prefix (vercel.json service rewrite / local next.config.mjs proxy)
 
 export default function ContactForm({
   lang,

@@ -4,6 +4,7 @@ dist
 .env
 .env.local
 .env.*.local
+.env.vercel.*
 !.env.example
 .turbo
 .vercel

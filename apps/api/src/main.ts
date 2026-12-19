@@ -7,8 +7,9 @@ import { securityHeaders } from "./common/headers";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const origins = process.env.WEB_URL?.split(",").map((s) => s.trim()).filter(Boolean);
   app.enableCors({
-    origin: process.env.WEB_URL?.split(",") ?? "http://localhost:3000",
+    origin: origins?.length ? origins : "http://localhost:3000",
     credentials: false,
   });
   app.use(securityHeaders);

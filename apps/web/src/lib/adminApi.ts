@@ -1,6 +1,7 @@
-// All admin calls go through the same-origin /backend proxy (see next.config.mjs).
+// All admin calls go to the same-origin /api/v1 prefix (routed to the `api` service by root vercel.json,
+// or proxied by next.config.mjs during standalone local `pnpm dev`).
 // The session is an HttpOnly cookie: this code never sees or stores any token.
-export const BASE = "/backend";
+export const BASE = "/api/v1";
 
 export class SessionExpired extends Error {}
 

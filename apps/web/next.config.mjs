@@ -32,10 +32,15 @@ const nextConfig = {
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
     ],
   },
-  // The browser only ever talks to its own origin: /backend/* is proxied to the API, so the HttpOnly session
-  // cookies belong to the site's domain and no CORS or third-party-cookie problems exist.
+  // In Vercel Services mode, top-level vercel.json routes /api/v1/* straight to the `api` service.
+  // For standalone local `pnpm dev` (separate ports 3000 & 4000), proxy /api/v1/* (and legacy /backend/*)
+  // so HttpOnly same-origin cookies work identically without CORS.
   async rewrites() {
-    return [{ source: "/backend/:path*", destination: `${API}/:path*` }];
+    if (process.env.VERCEL) return [];
+    return [
+      { source: "/api/v1/:path*", destination: `${API}/:path*` },
+      { source: "/backend/:path*", destination: `${API}/:path*` },
+    ];
   },
   async headers() {
     const noStore = [{ key: "Cache-Control", value: "no-store" }];
@@ -46,6 +51,7 @@ const nextConfig = {
         { source: "/((?!admin).*)", headers: [{ key: cspHeader, value: csp("'self'") }] },
         { source: "/admin/:path*", headers: [{ key: cspHeader, value: csp("'self' https:") }] },
       ] : []),
+      { source: "/api/v1/:path*", headers: noStore },
       { source: "/backend/:path*", headers: noStore },
     ];
   },

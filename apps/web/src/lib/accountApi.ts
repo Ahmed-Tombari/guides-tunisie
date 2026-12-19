@@ -1,8 +1,9 @@
-// Visitor calls go through the same-origin /backend proxy so the session cookie belongs to the site itself.
+// Visitor calls go to the same-origin /api/v1 prefix (routed to the `api` service by root vercel.json,
+// or proxied by next.config.mjs during standalone local `pnpm dev`) so the session cookie belongs to the site itself.
 export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
 
 export async function backendFetch(path: string, init: RequestInit = {}) {
-  const res = await fetch(`/backend${path}`, {
+  const res = await fetch(`/api/v1${path}`, {
     ...init, credentials: "same-origin",
     headers: { "Content-Type": "application/json", "x-gt-csrf": "1", ...(init.headers ?? {}) },
   });
