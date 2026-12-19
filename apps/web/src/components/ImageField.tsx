@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { put } from "@vercel/blob/client";
 import { adminFetch } from "@/lib/adminApi";
 import { shrinkImage } from "@/lib/shrinkImage";
 
@@ -23,13 +24,23 @@ export default function ImageField({
     try {
       const file = await shrinkImage(original); // smaller, faster pages; location data removed
       if (file.size > MAX) { setMsg("That image is still larger than 8 MB after resizing. Please choose a smaller one."); return; }
-      const { uploadUrl, publicUrl, headers } = await adminFetch("/media/presign", {
+      const presign = await adminFetch("/media/presign", {
         method: "POST", body: JSON.stringify({ contentType: file.type, size: file.size }),
       });
-      // Straight to the bucket: this is a different origin, so it carries no session cookie.
-      const put = await fetch(uploadUrl, { method: "PUT", headers, body: file });
-      if (!put.ok) throw new Error(`Storage refused the upload (${put.status}). Check the bucket's CORS settings.`);
-      onChange(publicUrl);
+      if (presign.provider === "vercel-blob") {
+        // Direct browser upload to Vercel Blob using the short-lived client token.
+        const blob = await put(presign.pathname, file, {
+          access: "public",
+          token: presign.clientToken,
+          contentType: file.type,
+        });
+        onChange(blob.url);
+      } else {
+        // Straight to the S3/R2/Supabase bucket: different origin, so no session cookie is sent.
+        const putRes = await fetch(presign.uploadUrl, { method: "PUT", headers: presign.headers, body: file });
+        if (!putRes.ok) throw new Error(`Storage refused the upload (${putRes.status}). Check the bucket's CORS settings.`);
+        onChange(presign.publicUrl);
+      }
       setMsg("Uploaded. Remember to save.");
     } catch (e: any) {
       setMsg(e.message === "Failed to fetch" ? "Upload blocked. The bucket probably needs a CORS rule allowing PUT from this site." : e.message);

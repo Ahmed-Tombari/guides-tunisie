@@ -26,7 +26,12 @@ const cspHeader = process.env.CSP_REPORT_ONLY === "1" ? "Content-Security-Policy
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: { remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }] },
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
+    ],
+  },
   // The browser only ever talks to its own origin: /backend/* is proxied to the API, so the HttpOnly session
   // cookies belong to the site's domain and no CORS or third-party-cookie problems exist.
   async rewrites() {
