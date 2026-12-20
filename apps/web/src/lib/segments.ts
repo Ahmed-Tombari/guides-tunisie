@@ -1,4 +1,4 @@
-// Pure data + helpers (no imports) so the Edge middleware can use them.
+// Pure data + helpers (kept in sync with apps/web/next.config.mjs redirects & rewrites).
 export type Lang = "ar" | "fr" | "en" | "de";
 
 // The URL word for each section, per language (brief §4.4).
@@ -10,7 +10,7 @@ export const SEGMENTS = {
 
 export type Section = keyof typeof SEGMENTS;
 
-// The folder names in src/app. Translated URLs are mapped onto these by the middleware.
+// The folder names in src/app. Translated URLs are mapped onto these by next.config.mjs rewrites.
 export const INTERNAL: Record<Section, string> = { destinations: "destinations", tours: "tours", gallery: "gallery" };
 
 // Which section does this URL word belong to, in ANY language? (so /de/circuits/x can be corrected to /de/touren/x)

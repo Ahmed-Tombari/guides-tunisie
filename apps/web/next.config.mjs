@@ -24,6 +24,52 @@ const csp = (connect) => [
 ].join("; ");
 const cspHeader = process.env.CSP_REPORT_ONLY === "1" ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
 
+// Keep in sync with src/lib/segments.ts.
+// Handled here instead of src/middleware.ts because Next.js 14 middleware always compiles
+// to Edge Runtime, which Vercel Services does not support.
+const SEGMENTS = {
+  destinations: { fr: "destinations", en: "destinations", de: "reiseziele", ar: "الوجهات" },
+  tours: { fr: "circuits", en: "tours", de: "touren", ar: "الجولات" },
+  gallery: { fr: "galerie", en: "gallery", de: "galerie", ar: "المعرض" },
+};
+
+const sectionRedirects = [];
+const sectionRewrites = [];
+for (const [internal, map] of Object.entries(SEGMENTS)) {
+  const allWords = new Set(Object.values(map));
+  for (const [lang, wanted] of Object.entries(map)) {
+    for (const seg of allWords) {
+      if (seg !== wanted) {
+        const sources = [...new Set([seg, encodeURIComponent(seg)])];
+        for (const src of sources) {
+          sectionRedirects.push(
+            { source: `/${lang}/${src}`, destination: `/${lang}/${wanted}`, statusCode: 308 },
+            { source: `/${lang}/${src}/:rest+`, destination: `/${lang}/${wanted}/:rest+`, statusCode: 308 },
+          );
+        }
+      }
+    }
+    if (wanted !== internal) {
+      // Next.js rewrites match percent-encoded non-ASCII paths when requested by HTTP clients/browsers.
+      const sources = [...new Set([wanted, encodeURIComponent(wanted)])];
+      for (const src of sources) {
+        sectionRewrites.push(
+          { source: `/${lang}/${src}`, destination: `/${lang}/${internal}` },
+          { source: `/${lang}/${src}/:rest+`, destination: `/${lang}/${internal}/:rest+` },
+        );
+      }
+    }
+  }
+}
+
+const adminRedirects = [
+  // Avoids a flash of protected admin pages when the HttpOnly session cookie is absent;
+  // the API always re-verifies authentication on every request.
+  { source: "/admin", missing: [{ type: "cookie", key: "gt_admin" }], destination: "/admin/login", permanent: false },
+  { source: "/admin/security", missing: [{ type: "cookie", key: "gt_admin" }], destination: "/admin/login", permanent: false },
+  { source: "/admin/edit/:path*", missing: [{ type: "cookie", key: "gt_admin" }], destination: "/admin/login", permanent: false },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
@@ -32,15 +78,21 @@ const nextConfig = {
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
     ],
   },
+  async redirects() {
+    return [...adminRedirects, ...sectionRedirects];
+  },
+  // Translated section rewrites always run (both Vercel and local).
   // In Vercel Services mode, top-level vercel.json routes /api/v1/* straight to the `api` service.
   // For standalone local `pnpm dev` (separate ports 3000 & 4000), proxy /api/v1/* (and legacy /backend/*)
   // so HttpOnly same-origin cookies work identically without CORS.
   async rewrites() {
-    if (process.env.VERCEL) return [];
-    return [
-      { source: "/api/v1/:path*", destination: `${API}/:path*` },
-      { source: "/backend/:path*", destination: `${API}/:path*` },
-    ];
+    const apiRewrites = process.env.VERCEL
+      ? []
+      : [
+          { source: "/api/v1/:path*", destination: `${API}/:path*` },
+          { source: "/backend/:path*", destination: `${API}/:path*` },
+        ];
+    return [...sectionRewrites, ...apiRewrites];
   },
   async headers() {
     const noStore = [{ key: "Cache-Control", value: "no-store" }];

@@ -2,7 +2,7 @@
 
 ## Package Manager & Windows Compatibility
 - Always use `pnpm` (never `npm install`, which creates a `package-lock.json` that fails on `workspace:*` dependencies).
-- Keep `export const runtime = "edge";` on Next.js `next/og` image routes (`apps/web/src/app/icon.tsx`, `apple-icon.tsx`, `opengraph-image.tsx`): Next.js 14.2.5's Node `@vercel/og` bundle passes `import.meta.url` into `path.join` and throws `TypeError: Invalid URL` on Windows during `next build`.
+- Keep static metadata images (`apps/web/src/app/icon.png`, `apple-icon.png`, `opengraph-image.png`) instead of Edge `next/og` routes or `src/middleware.ts`: Vercel Services rejects Edge Runtime outputs, and Next.js 14.2.5's Node `@vercel/og` bundle throws `TypeError: Invalid URL` on Windows during `next build`.
 - Keep `pnpm test` wired to the cross-platform runner (`node tests/run.js`) so tests do not fail on WSL/POSIX `NODE_PATH` differences on Windows.
 - Ensure `apps/api/src/env.ts` remains imported before `AppModule` in `apps/api/src/main.ts` so local `pnpm dev` loads `.env` automatically.
 
