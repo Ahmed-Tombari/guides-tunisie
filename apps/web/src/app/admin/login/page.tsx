@@ -13,7 +13,7 @@ export default function AdminLogin() {
     setBusy(true); setErr("");
     const f = new FormData(e.currentTarget);
     try {
-      const res = await fetch("/backend/auth/admin/login", {
+      const res = await fetch("/api/v1/auth/admin/login", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: f.get("email"), password: f.get("password"), code: f.get("code") || undefined }),
@@ -21,6 +21,7 @@ export default function AdminLogin() {
       const data = await res.json().catch(() => ({}));
       if (res.ok) { router.push("/admin"); router.refresh(); return; }
       if (data?.message === "TOTP_REQUIRED") { setNeedCode(true); setErr("Enter the 6-digit code from your authenticator app."); }
+      else if (res.status >= 500 || res.status === 404) setErr(`Server error (${res.status}). Check the API service logs in Vercel.`);
       else setErr(needCode ? "Invalid code, or too many attempts." : "Wrong email or password, or the account is temporarily locked.");
     } catch { setErr("Could not reach the server."); }
     setBusy(false);
